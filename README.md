@@ -21,6 +21,15 @@ The q-function is parameterised as `q(t,x,a) = a p(t,x) - c|a| - gamma ln Z(p(t,
 `int_A exp(q/gamma) da = 1` for every parameter, and both the critic `J` and the slope `p` are learned by the
 actor-critic algorithm based on the martingale characterisation. The agent never uses `sigma`.
 
+## Results (sigma = 1, c = 0.16, assumed parameters)
+
+| | result |
+| --- | --- |
+| exploratory value, gamma = 0.1, 3 seeds | 98.0-98.9 % of the exploratory HJB solution |
+| learned policy used without exploration | about 98 % of the classical HJB optimum (reject 0.7-0.8 %, push 2.48-2.50 mm vs 1.0 %, 2.42 mm) |
+| unknown belt bias d0 = 3 mm/s, 3 seeds | 97-98 % of the true optimum; the HJB design that ignores the bias is 23 % below the optimum |
+| reject <= 1 % by adjusting c, 2 seeds | reject 0.90-0.93 %, push 1-2 % above the midterm optimum |
+
 ## Files
 
 | file | content |
