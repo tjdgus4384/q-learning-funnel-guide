@@ -1,7 +1,7 @@
 """Exploratory (entropy-regularised) version of the funnel-guide problem.
 
 Classical problem (midterm, Lagrangian form):
-    dX_s = a_s ds + sigma dW_s,  a_s in A = [-abar, abar],  r(a) = -c|a|,  h(x) = 1{|x| <= w},  beta = 0.
+    dX_s = (a_s + d0) ds + sigma dW_s (d0 = 0 in the midterm),  a_s in A = [-abar, abar],  r(a) = -c|a|,  h(x) = 1{|x| <= w},  beta = 0.
 Hamiltonian H(t,x,a,p,xi) = a p + sigma^2/2 xi - c|a|.
 
 Every stochastic policy used here is a Gibbs density on A indexed by one number p (a "slope"):
@@ -25,6 +25,7 @@ class P:
     abar: float = 10.0
     c: float = 0.16       # cost per mm of push (multiplier); about eps = 1% for sigma = 1 in the midterm
     gamma: float = 0.1    # exploration temperature
+    d0: float = 0.0       # extra constant drift of the environment (belt bias); never used by the learner
     L: float = 10.0
     nx: int = 1001
     nt: int = 2000
@@ -128,7 +129,7 @@ def solve_explore(prm, iters=30, tol=1e-11):
         dt = s[n] - s[n - 1]
         for _ in range(iters):
             st = gibbs(p, prm)
-            u = step(J[n], st['m'], st['G'] - st['m'] * p, prm, dx, dt)
+            u = step(J[n], st['m'] + prm.d0, st['G'] - st['m'] * p, prm, dx, dt)
             p_new = dxc(u, dx)
             if np.max(np.abs(p_new - p)) < tol:
                 p = p_new; break
@@ -146,9 +147,9 @@ def evaluate(prm, Pf):
     for n in range(len(s) - 1, 0, -1):
         dt = s[n] - s[n - 1]
         st = gibbs(Pf[n - 1], prm)
-        V = step(V, st['m'], st['G'] - st['m'] * Pf[n - 1], prm, dx, dt)
-        S = step(S, st['m'], 0.0, prm, dx, dt)
-        U = step(U, st['m'], st['absmean'], prm, dx, dt)
+        V = step(V, st['m'] + prm.d0, st['G'] - st['m'] * Pf[n - 1], prm, dx, dt)
+        S = step(S, st['m'] + prm.d0, 0.0, prm, dx, dt)
+        U = step(U, st['m'] + prm.d0, st['absmean'], prm, dx, dt)
     m = np.abs(x) <= prm.ell
     return dict(value=float(V[m].mean()), success=float(S[m].mean()), push=float(U[m].mean()),
                 entropy_term=float((V - S + prm.c * U)[m].mean()))

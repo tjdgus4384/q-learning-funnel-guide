@@ -63,7 +63,7 @@ def run_batch(prm, theta, psi, M, rng):
         a = E.sample(p, prm, rng)
         q = a * p - prm.c * np.abs(a) - st['G']
         r = -prm.c * np.abs(a)
-        Xn = X + a * dt + prm.sigma * np.sqrt(dt) * rng.standard_normal(M)   # environment (sigma unknown to agent)
+        Xn = X + (a + prm.d0) * dt + prm.sigma * np.sqrt(dt) * rng.standard_normal(M)   # environment (sigma, d0 unknown to agent)
         if i + 1 < K:
             locn = locate(np.full(M, u[i + 1]), Xn); Jn = ev(theta, locn)
         else:
@@ -95,16 +95,21 @@ def critic_on_grid(prm, theta, s_query):
     return x, np.array([ev(theta, locate(np.full(len(x), np.sqrt((prm.T - sq) / prm.T)), x)) for sq in s_query])
 
 
-def train(prm, seed, iters, M, a_th=0.5, a_ps=0.2, eval_every=25, eval_prm=None, log=True):
+def train(prm, seed, iters, M, a_th=0.5, a_ps=0.2, eval_every=25, eval_prm=None, log=True, plain=False, init=None):
     rng = np.random.default_rng(seed)
-    theta = np.zeros(NU * NX); psi = np.zeros(NU * NX)
+    theta = np.zeros(NU * NX) if init is None else init[0].copy()
+    psi = np.zeros(NU * NX) if init is None else init[1].copy()
     hist = []
     t0 = time.time()
     for j in range(1, iters + 1):
         lr = 1.0 / (1 + j / 200)                   # l(j): decreasing schedule
         gth, cth, gps, cps, roll = run_batch(prm, theta, psi, M, rng)
-        theta += lr * a_th * gth / (cth + 1.0)
-        psi += lr * a_ps * gps / (cps + 1e-3)
+        if plain:                                  # course update: average over the batch, no per-coordinate scaling
+            theta += lr * a_th * gth / M
+            psi += lr * a_ps * gps / M
+        else:
+            theta += lr * a_th * gth / (cth + 1.0)
+            psi += lr * a_ps * gps / (cps + 1e-3)
         if eval_prm is not None and (j % eval_every == 0 or j == 1):
             r = E.evaluate(eval_prm, to_pde_grid(eval_prm, psi))
             hist.append(dict(it=j, **r, rollout_success=roll['success'], rollout_push=roll['push']))
@@ -118,9 +123,11 @@ if __name__ == '__main__':
     a_th = float(sys.argv[5]) if len(sys.argv) > 5 else 0.5
     a_ps = float(sys.argv[6]) if len(sys.argv) > 6 else 0.2
     gamma = float(sys.argv[7]) if len(sys.argv) > 7 else 0.1
-    prm = replace(E.P(), gamma=gamma)
+    d0 = float(sys.argv[8]) if len(sys.argv) > 8 else 0.0
+    plain = len(sys.argv) > 9 and sys.argv[9] == 'plain'
+    prm = replace(E.P(), gamma=gamma, d0=d0)
     ev_prm = replace(prm, nx=801, nt=1200)
-    theta, psi, hist = train(prm, seed, iters, M, a_th=a_th, a_ps=a_ps, eval_every=50, eval_prm=ev_prm)
+    theta, psi, hist = train(prm, seed, iters, M, a_th=a_th, a_ps=a_ps, eval_every=50, eval_prm=ev_prm, plain=plain)
     np.savez_compressed(out, theta=theta, psi=psi)
-    json.dump(dict(params=asdict(prm), seed=seed, iters=iters, batch=M, a_th=a_th, a_ps=a_ps, hist=hist), open(out.replace('.npz', '.json'), 'w'))
+    json.dump(dict(params=asdict(prm), seed=seed, iters=iters, batch=M, a_th=a_th, a_ps=a_ps, plain=plain, hist=hist), open(out.replace('.npz', '.json'), 'w'))
     print('done')
