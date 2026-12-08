@@ -31,6 +31,7 @@ actor-critic algorithm based on the martingale characterisation. The agent never
 | `analyze.py` | compares learned parameters with the HJB solution and writes figures |
 | `constrained.py` | outer dual-ascent loop on `c` that recovers the reject-probability constraint from simulated episodes |
 | `analyze2.py` | learned funnels, unknown belt bias, course update without scaling, constrained run |
+| `seeds.py` | seed spread for the unknown-bias and constrained runs |
 
 ## Usage
 
@@ -52,6 +53,10 @@ python rl.py 0 1500 2000 runs/plain_5_100.npz 5 100 0.1 0.0 plain
 # reject probability <= 1 % by adjusting c from simulated greedy episodes
 python constrained.py 0 0.01 0.4 8 400 runs/constrained_eps1.json
 python analyze2.py runs figures
+python rl.py 1 3000 2000 runs/drift_d3_s1.npz 0.5 0.2 0.1 3.0
+python rl.py 2 3000 2000 runs/drift_d3_s2.npz 0.5 0.2 0.1 3.0
+python constrained.py 1 0.01 0.4 8 400 runs/constrained_eps1_s1.json
+python seeds.py runs
 ```
 
 The environment can include a constant drift `d0` (belt bias) that the learner never uses. The q-function family is
